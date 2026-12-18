@@ -116,3 +116,39 @@ func Decide(t *Trip, now time.Time, c *Corridors, dark DarkHours, cfg LadderConf
 	}
 	return d
 }
+
+// PlannedStep is one rung of the ladder that will fire if the phone stays
+// quiet from now on. The app shows these so the traveller knows exactly what
+// happens next and when.
+type PlannedStep struct {
+	At   time.Time `json:"at"`
+	Step string    `json:"step"` // check_you | note_contacts | full_alert
+}
+
+var stepNames = map[int]string{StageChecked: "check_you", StageSoftNote: "note_contacts", StageFullAlert: "full_alert"}
+
+// Plan lists the steps still ahead if the phone goes silent after its last
+// check-in, judged by today's risk. Steps already taken are left out. Risk can
+// change as night falls or the road changes, so the app should refresh it.
+func Plan(t *Trip, now time.Time, c *Corridors, dark DarkHours, cfg LadderConfig) (steps []PlannedStep, highRisk bool) {
+	seen := t.LastSeenAt
+	if seen.IsZero() {
+		seen = t.StartedAt
+	}
+	highRisk, _ = Risk(t, now, c, dark)
+	if highRisk {
+		if t.Stage < StageFullAlert {
+			steps = append(steps, PlannedStep{At: seen.Add(cfg.HighRiskSilence), Step: stepNames[StageFullAlert]})
+		}
+		return steps, true
+	}
+	for _, s := range []struct {
+		stage int
+		after time.Duration
+	}{{StageChecked, cfg.CheckAfter}, {StageSoftNote, cfg.SoftAfter}, {StageFullAlert, cfg.FullAfter}} {
+		if t.Stage < s.stage {
+			steps = append(steps, PlannedStep{At: seen.Add(s.after), Step: stepNames[s.stage]})
+		}
+	}
+	return steps, false
+}

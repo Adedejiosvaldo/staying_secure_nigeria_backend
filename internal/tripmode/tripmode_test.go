@@ -357,7 +357,7 @@ func TestHTTPFlow(t *testing.T) {
 	if w := do("POST", "/v1/trips", reg.Token, `{"destination":"Ibadan","eta":"`+eta+`","contacts":[{"name":"Mum","phone":"08030000002"}]}`); w.Code != http.StatusConflict {
 		t.Fatalf("second trip: %d", w.Code)
 	}
-	if w := do("POST", "/v1/trips/"+tv.ID+"/ping", reg.Token, `{"lat":6.6,"lng":3.4,"accuracy_m":20,"battery_pct":55}`); w.Code != http.StatusNoContent {
+	if w := do("POST", "/v1/trips/"+tv.ID+"/ping", reg.Token, `{"lat":6.6,"lng":3.4,"accuracy_m":20,"battery_pct":55}`); w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"if_silent":[{`) {
 		t.Fatalf("ping: %d %s", w.Code, w.Body)
 	}
 	if w := do("GET", "/v1/trips/active", reg.Token, ``); w.Code != http.StatusOK {
@@ -377,4 +377,26 @@ func TestHTTPFlow(t *testing.T) {
 	}
 	svc.Wait()
 	_ = rec
+}
+
+func TestPlan(t *testing.T) {
+	cfg := DefaultLadder()
+	lagos, _ := time.LoadLocation("Africa/Lagos")
+	noon := time.Date(2027, 1, 3, 12, 0, 0, 0, lagos)
+	tr := &Trip{StartedAt: noon, LastSeenAt: noon, ETA: noon.Add(3 * time.Hour)}
+	steps, high := Plan(tr, noon, &Corridors{}, DefaultDarkHours(), cfg)
+	if high || len(steps) != 3 || steps[0].Step != "check_you" || !steps[2].At.Equal(noon.Add(60*time.Minute)) {
+		t.Fatalf("daytime plan wrong: high=%v %+v", high, steps)
+	}
+	tr.Stage = StageChecked
+	steps, _ = Plan(tr, noon, &Corridors{}, DefaultDarkHours(), cfg)
+	if len(steps) != 2 || steps[0].Step != "note_contacts" {
+		t.Fatalf("steps already taken should be dropped: %+v", steps)
+	}
+	night := time.Date(2027, 1, 3, 21, 0, 0, 0, lagos)
+	risky := &Trip{StartedAt: night, LastSeenAt: night, ETA: night.Add(3 * time.Hour), RiskyRoute: true}
+	steps, high = Plan(risky, night, &Corridors{}, DefaultDarkHours(), cfg)
+	if !high || len(steps) != 1 || steps[0].Step != "full_alert" || !steps[0].At.Equal(night.Add(10*time.Minute)) {
+		t.Fatalf("risky night plan wrong: high=%v %+v", high, steps)
+	}
 }

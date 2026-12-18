@@ -111,14 +111,23 @@ type tripView struct {
 	Stage       int       `json:"stage"`
 	StageName   string    `json:"stage_name"`
 	AlertsSent  bool      `json:"alerts_sent"`
+	// HighRiskNow is true when a silent phone would get the fast alert.
+	HighRiskNow bool `json:"high_risk_now"`
+	// IfSilent lists what happens, and when, if the phone goes quiet now.
+	IfSilent []PlannedStep `json:"if_silent"`
 }
 
 var stageNames = map[int]string{
 	StageNormal: "normal", StageChecked: "checked_you", StageSoftNote: "contacts_noted", StageFullAlert: "full_alert",
 }
 
-func view(t *Trip) tripView {
+func (h *HTTP) view(t *Trip) tripView {
+	steps, high := Plan(t, h.Svc.Now(), h.Svc.Corridors, h.Svc.Dark, h.Svc.Ladder)
+	if steps == nil {
+		steps = []PlannedStep{}
+	}
 	return tripView{
+		HighRiskNow: high, IfSilent: steps,
 		ID: t.ID, Destination: t.Destination, ETA: t.ETA, StartedAt: t.StartedAt, Contacts: t.Contacts,
 		Details: t.Details, RiskyRoute: t.RiskyRoute, LastSeenAt: t.LastSeenAt, Stage: t.Stage,
 		StageName: stageNames[t.Stage], AlertsSent: t.Counters.SoftNotes > 0 || t.Counters.FullAlerts > 0,
@@ -136,7 +145,7 @@ func (h *HTTP) startTrip(c *gin.Context) {
 		h.fail(c, err)
 		return
 	}
-	c.JSON(http.StatusCreated, view(t))
+	c.JSON(http.StatusCreated, h.view(t))
 }
 
 func (h *HTTP) activeTrip(c *gin.Context) {
@@ -145,7 +154,7 @@ func (h *HTTP) activeTrip(c *gin.Context) {
 		h.fail(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, view(t))
+	c.JSON(http.StatusOK, h.view(t))
 }
 
 func (h *HTTP) ping(c *gin.Context) {
@@ -158,7 +167,13 @@ func (h *HTTP) ping(c *gin.Context) {
 		h.fail(c, err)
 		return
 	}
-	c.Status(http.StatusNoContent)
+	// Answer with the trip so the app can show the ladder without a second call.
+	t, err := h.Svc.Store.ActiveTrip(c, device(c).ID)
+	if err != nil {
+		h.fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, h.view(t))
 }
 
 type okReq struct {

@@ -38,7 +38,7 @@ All timings are in `tripmode.DefaultLadder()`.
 | `DELETE /devices/me` | token | Delete this phone and any running trip |
 | `POST /trips` | token | Start a trip: `{"destination","eta","contacts":[{"name","phone"}],"details":{"plate","driver_phone","company","park","imei"},"risky_route","fix":{...}}` |
 | `GET /trips/active` | token | The running trip, or 404 |
-| `POST /trips/:id/ping` | token | Location report: `{"lat","lng","accuracy_m","battery_pct","at"}` |
+| `POST /trips/:id/ping` | token | Location report: `{"lat","lng","accuracy_m","battery_pct","at"}`. Answers with the trip, including `if_silent`: what happens and when if the phone goes quiet now |
 | `POST /trips/:id/ok` | token | I'm OK: `{"extend_minutes"}` optional |
 | `POST /trips/:id/end` | token | End and delete: `{"reason":"arrived"|"cancelled","false_alarm","alerts_made_sense"}` |
 | `GET /health` | none | Liveness |

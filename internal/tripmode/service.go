@@ -201,13 +201,16 @@ func (s *Service) Ping(ctx context.Context, dev *Device, tripID string, f Fix) e
 	if err != nil {
 		return err
 	}
-	f = sanitizeFix(f, s.Now().UTC())
-	prev, reason, err := s.Store.AddFix(ctx, t.ID, f)
+	now := s.Now().UTC()
+	f = sanitizeFix(f, now)
+	// The phone is alive when the server hears from it, even if its GPS has
+	// nothing new (inside a bus, under a bridge). The fix keeps its own time.
+	prev, reason, err := s.Store.AddFix(ctx, t.ID, f, now)
 	if err != nil {
 		return err
 	}
 	if prev >= StageSoftNote && reason != ReasonLate {
-		s.notify(contactPhones(t), s.Msg.BackInTouch(t, f.At))
+		s.notify(contactPhones(t), s.Msg.BackInTouch(t, now))
 	}
 	return nil
 }

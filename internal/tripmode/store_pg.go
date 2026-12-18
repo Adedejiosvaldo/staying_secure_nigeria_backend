@@ -132,7 +132,7 @@ func (s *PGStore) ListTrips(ctx context.Context) ([]*Trip, error) {
 	return out, rows.Err()
 }
 
-func (s *PGStore) AddFix(ctx context.Context, id string, f Fix) (int, Reason, error) {
+func (s *PGStore) AddFix(ctx context.Context, id string, f Fix, seen time.Time) (int, Reason, error) {
 	var prev int
 	var reason string
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
@@ -147,12 +147,9 @@ func (s *PGStore) AddFix(ctx context.Context, id string, f Fix) (int, Reason, er
 		}
 		var fixes []Fix
 		_ = json.Unmarshal(raw, &fixes)
-		fixes = append(fixes, f)
-		if len(fixes) > MaxFixes {
-			fixes = fixes[len(fixes)-MaxFixes:]
-		}
-		if f.At.After(lastSeen) {
-			lastSeen = f.At
+		fixes = appendFix(fixes, f)
+		if seen.After(lastSeen) {
+			lastSeen = seen
 		}
 		b, _ := json.Marshal(fixes)
 		if Reason(reason) == ReasonLate {
@@ -160,7 +157,7 @@ func (s *PGStore) AddFix(ctx context.Context, id string, f Fix) (int, Reason, er
 			return err
 		}
 		_, err := tx.Exec(ctx, `UPDATE tm_trips SET fixes=$2, last_seen_at=$3, stage=0, stage_at=$4, stage_reason='' WHERE id=$1`,
-			id, b, lastSeen, f.At)
+			id, b, lastSeen, seen)
 		return err
 	})
 	return prev, Reason(reason), err

@@ -26,7 +26,7 @@ type Store interface {
 	// AddFix appends a fix (keeping the last MaxFixes) and sets last_seen_at.
 	// A stage reached through silence drops back to StageNormal; a stage
 	// reached through lateness stays. It returns the stage before.
-	AddFix(ctx context.Context, tripID string, f Fix) (prevStage int, prevReason Reason, err error)
+	AddFix(ctx context.Context, tripID string, f Fix, seen time.Time) (prevStage int, prevReason Reason, err error)
 
 	// ResetStage sets the stage to StageNormal and last_seen_at to at, and
 	// moves the arrival time when newETA is not nil. Returns the stage before.
@@ -38,4 +38,18 @@ type Store interface {
 
 	// EndTrip deletes the trip and records an anonymous outcome.
 	EndTrip(ctx context.Context, tripID string, o Outcome) error
+}
+
+// appendFix adds f unless it repeats the newest fix (a phone with no new GPS
+// still checks in with its last position), keeping the last MaxFixes.
+func appendFix(fixes []Fix, f Fix) []Fix {
+	if n := len(fixes); n > 0 && fixes[n-1].At.Equal(f.At) && fixes[n-1].Lat == f.Lat && fixes[n-1].Lng == f.Lng {
+		fixes[n-1].Battery = f.Battery
+		return fixes
+	}
+	fixes = append(fixes, f)
+	if len(fixes) > MaxFixes {
+		fixes = fixes[len(fixes)-MaxFixes:]
+	}
+	return fixes
 }

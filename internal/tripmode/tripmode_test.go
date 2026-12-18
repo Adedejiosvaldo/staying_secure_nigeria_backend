@@ -400,3 +400,30 @@ func TestPlan(t *testing.T) {
 		t.Fatalf("risky night plan wrong: high=%v %+v", high, steps)
 	}
 }
+
+// A phone with no new GPS (inside a bus) still checks in with its last fix.
+// That check-in must count as the phone being alive.
+func TestStaleFixStillCountsAsAlive(t *testing.T) {
+	svc, st, rec, ck := newTestService(t, at(9, 0))
+	ctx := context.Background()
+	dev, _, _ := svc.Register(ctx, "Ade", "08030000001")
+	first := at(9, 0)
+	tr, _ := svc.StartTrip(ctx, dev, StartRequest{Destination: "Ibadan", ETA: at(13, 0),
+		Contacts: []Contact{{"Mum", "08030000002"}}, Fix: &Fix{At: first, Lat: 6.6, Lng: 3.4, Battery: 80}})
+	svc.Wait()
+	for i := 0; i < 20; i++ { // 100 minutes of check-ins, all with the 9:00 fix
+		ck.Add(5 * time.Minute)
+		if err := svc.Ping(ctx, dev, tr.ID, Fix{At: first, Lat: 6.6, Lng: 3.4, Battery: 79}); err != nil {
+			t.Fatal(err)
+		}
+		svc.Tick(ctx)
+		svc.Wait()
+	}
+	got, _ := st.GetTrip(ctx, tr.ID)
+	if got.Stage != StageNormal || len(rec.Messages()) != 1 {
+		t.Fatalf("stale-fix check-ins should keep the trip calm: stage %d, %d texts", got.Stage, len(rec.Messages()))
+	}
+	if len(got.Fixes) != 1 {
+		t.Fatalf("repeated fix should not fill the trail: %d fixes", len(got.Fixes))
+	}
+}

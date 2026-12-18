@@ -100,23 +100,20 @@ func (s *MemStore) ListTrips(_ context.Context) ([]*Trip, error) {
 	return out, nil
 }
 
-func (s *MemStore) AddFix(_ context.Context, id string, f Fix) (int, Reason, error) {
+func (s *MemStore) AddFix(_ context.Context, id string, f Fix, seen time.Time) (int, Reason, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	t, ok := s.trips[id]
 	if !ok {
 		return 0, ReasonNone, ErrNotFound
 	}
-	t.Fixes = append(t.Fixes, f)
-	if len(t.Fixes) > MaxFixes {
-		t.Fixes = t.Fixes[len(t.Fixes)-MaxFixes:]
-	}
-	if f.At.After(t.LastSeenAt) {
-		t.LastSeenAt = f.At
+	t.Fixes = appendFix(t.Fixes, f)
+	if seen.After(t.LastSeenAt) {
+		t.LastSeenAt = seen
 	}
 	prev, reason := t.Stage, t.StageReason
 	if reason != ReasonLate {
-		t.Stage, t.StageAt, t.StageReason = StageNormal, f.At, ReasonNone
+		t.Stage, t.StageAt, t.StageReason = StageNormal, seen, ReasonNone
 	}
 	return prev, reason, nil
 }

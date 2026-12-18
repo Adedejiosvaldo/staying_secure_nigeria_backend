@@ -1,0 +1,12 @@
+{
+  "_note": "Starter list. Waypoints are approximate town positions, joined by straight lines, with a wide buffer. Review and correct before the January test; testers' own 'this road feels risky' flag also counts as high risk.",
+  "buffer_km": 15,
+  "corridors": [
+    {"name": "Abuja-Kaduna expressway", "points": [[9.10, 7.21], [9.24, 7.24], [9.43, 7.36], [9.80, 7.35], [9.92, 7.38], [10.48, 7.42]]},
+    {"name": "Abuja-Lokoja road", "points": [[8.94, 7.08], [8.47, 6.94], [8.10, 6.80], [7.80, 6.74]]},
+    {"name": "Lokoja-Okene road", "points": [[7.80, 6.74], [7.55, 6.23]]},
+    {"name": "Okene-Auchi-Benin road", "points": [[7.55, 6.23], [7.07, 6.27], [6.34, 5.62]]},
+    {"name": "Benin-Ore road", "points": [[6.34, 5.62], [6.75, 4.88]]},
+    {"name": "Kaduna-Birnin Gwari road", "points": [[10.52, 7.44], [11.02, 6.78]]}
+  ]
+}

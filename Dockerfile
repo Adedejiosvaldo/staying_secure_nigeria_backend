@@ -1,5 +1,5 @@
 # Build stage
-FROM golang:1.21-alpine AS builder
+FROM golang:1.23-alpine AS builder
 
 WORKDIR /app
 
@@ -26,8 +26,6 @@ WORKDIR /root/
 # Copy the binary from builder
 COPY --from=builder /app/main .
 
-# Copy migrations (optional, for runtime migrations)
-COPY --from=builder /app/migrations ./migrations
 
 # Expose port
 EXPOSE 8080

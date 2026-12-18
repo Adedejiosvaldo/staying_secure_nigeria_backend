@@ -4,34 +4,43 @@ import (
 	"fmt"
 	"os"
 	"strconv"
+	"time"
 
 	"github.com/joho/godotenv"
 )
 
+// Config is the server configuration for SafeTrace Version 1 (Trip Mode).
+// Values come from the environment, or a local .env file that is never
+// committed (see .env.example).
 type Config struct {
-	// Server
-	Port string
-
-	// Database
+	Port        string
 	DatabaseURL string
-	RedisURL    string
 
-	// Security
-	HMACSecret string
-	JWTSecret  string
+	// InviteCode, when set, is required to register a phone. Use it to keep
+	// the January test closed.
+	InviteCode string
 
-	// Twilio
-	TwilioAccountSID  string
-	TwilioAuthToken   string
-	TwilioPhoneNumber string
+	// SMS
+	SMSProvider      string // log | twilio | termii
+	SMSFrom          string // sender ID or number
+	TwilioAccountSID string
+	TwilioAuthToken  string
+	TermiiAPIKey     string
+	TermiiChannel    string
+	TermiiBaseURL    string
 
-	// Firebase
-	FCMCredentialsPath string
+	// Trip Mode
+	CorridorsFile    string        // optional JSON file replacing the built-in corridor list
+	WatchdogInterval time.Duration // how often silent trips are checked
 
-	// Mapbox
-	MapboxToken string
-
-	// Thresholds
+	// Legacy fields used only by the pre-Version 1 packages (internal/services,
+	// internal/handlers). The Version 1 server does not read them.
+	RedisURL                 string
+	HMACSecret               string
+	JWTSecret                string
+	TwilioPhoneNumber        string
+	FCMCredentialsPath       string
+	MapboxToken              string
 	HeartbeatIntervalSeconds int
 	HeartbeatWindowSeconds   int
 	LastGaspTimeoutSeconds   int
@@ -40,31 +49,37 @@ type Config struct {
 }
 
 func Load() (*Config, error) {
-	// Load .env file if it exists
 	_ = godotenv.Load()
 
 	cfg := &Config{
-		Port:                     getEnv("PORT", "8080"),
-		DatabaseURL:              getEnv("DATABASE_URL", ""),
-		RedisURL:                 getEnv("REDIS_URL", "redis://localhost:6379"),
+		Port:             getEnv("PORT", "8080"),
+		DatabaseURL:      getEnv("DATABASE_URL", ""),
+		InviteCode:       getEnv("INVITE_CODE", ""),
+		SMSProvider:      getEnv("SMS_PROVIDER", "log"),
+		SMSFrom:          getEnv("SMS_FROM", getEnv("TWILIO_PHONE_NUMBER", "")),
+		TwilioAccountSID: getEnv("TWILIO_ACCOUNT_SID", ""),
+		TwilioAuthToken:  getEnv("TWILIO_AUTH_TOKEN", ""),
+		TermiiAPIKey:     getEnv("TERMII_API_KEY", ""),
+		TermiiChannel:    getEnv("TERMII_CHANNEL", "dnd"),
+		TermiiBaseURL:    getEnv("TERMII_BASE_URL", ""),
+		CorridorsFile:    getEnv("CORRIDORS_FILE", ""),
+		WatchdogInterval: time.Duration(getEnvInt("WATCHDOG_INTERVAL_SECONDS", 60)) * time.Second,
+
+		RedisURL:                 getEnv("REDIS_URL", ""),
 		HMACSecret:               getEnv("HMAC_SECRET", ""),
 		JWTSecret:                getEnv("JWT_SECRET", ""),
-		TwilioAccountSID:         getEnv("TWILIO_ACCOUNT_SID", ""),
-		TwilioAuthToken:          getEnv("TWILIO_AUTH_TOKEN", ""),
 		TwilioPhoneNumber:        getEnv("TWILIO_PHONE_NUMBER", ""),
 		FCMCredentialsPath:       getEnv("FCM_CREDENTIALS_PATH", ""),
 		MapboxToken:              getEnv("MAPBOX_TOKEN", ""),
-		HeartbeatIntervalSeconds: getEnvInt("HEARTBEAT_INTERVAL_SECONDS", 180),    // 3 min
-		HeartbeatWindowSeconds:   getEnvInt("HEARTBEAT_WINDOW_SECONDS", 600),      // 10 min
-		LastGaspTimeoutSeconds:   getEnvInt("LASTGASP_TIMEOUT_SECONDS", 3600),     // 60 min
-		SilentPromptSeconds:      getEnvInt("SILENT_PROMPT_SECONDS", 10),          // 10 sec
-		BlackboxRetentionHours:   getEnvInt("BLACKBOX_RETENTION_HOURS", 12),       // 12 hours
+		HeartbeatIntervalSeconds: getEnvInt("HEARTBEAT_INTERVAL_SECONDS", 180),
+		HeartbeatWindowSeconds:   getEnvInt("HEARTBEAT_WINDOW_SECONDS", 600),
+		LastGaspTimeoutSeconds:   getEnvInt("LASTGASP_TIMEOUT_SECONDS", 3600),
+		SilentPromptSeconds:      getEnvInt("SILENT_PROMPT_SECONDS", 10),
+		BlackboxRetentionHours:   getEnvInt("BLACKBOX_RETENTION_HOURS", 12),
 	}
-
 	if err := cfg.validate(); err != nil {
 		return nil, err
 	}
-
 	return cfg, nil
 }
 
@@ -72,17 +87,8 @@ func (c *Config) validate() error {
 	if c.DatabaseURL == "" {
 		return fmt.Errorf("DATABASE_URL is required")
 	}
-	if c.HMACSecret == "" {
-		return fmt.Errorf("HMAC_SECRET is required")
-	}
-	if c.JWTSecret == "" {
-		return fmt.Errorf("JWT_SECRET is required")
-	}
-	if c.TwilioAccountSID == "" {
-		return fmt.Errorf("TWILIO_ACCOUNT_SID is required")
-	}
-	if c.TwilioAuthToken == "" {
-		return fmt.Errorf("TWILIO_AUTH_TOKEN is required")
+	if c.WatchdogInterval < 10*time.Second {
+		return fmt.Errorf("WATCHDOG_INTERVAL_SECONDS must be at least 10")
 	}
 	return nil
 }

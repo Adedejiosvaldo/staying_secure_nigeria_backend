@@ -1,2 +1,6 @@
-credentials/safetrace.json
+credentials/
 .env
+.envrc
+bin/
+tmp/
+*.log

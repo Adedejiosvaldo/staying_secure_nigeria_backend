@@ -1,5 +1,5 @@
 # Include environment variables
-include .envrc
+-include .env
 export
 
 # Migration directory

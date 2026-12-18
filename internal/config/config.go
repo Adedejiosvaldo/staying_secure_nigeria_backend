@@ -25,6 +25,10 @@ type Config struct {
 	SMSFrom          string // sender ID or number
 	TwilioAccountSID string
 	TwilioAuthToken  string
+	SMSFallback      string
+	SMSGateURL       string
+	SMSGateUser      string
+	SMSGatePassword  string
 	TermiiAPIKey     string
 	TermiiChannel    string
 	TermiiBaseURL    string
@@ -59,6 +63,10 @@ func Load() (*Config, error) {
 		SMSFrom:          getEnv("SMS_FROM", getEnv("TWILIO_PHONE_NUMBER", "")),
 		TwilioAccountSID: getEnv("TWILIO_ACCOUNT_SID", ""),
 		TwilioAuthToken:  getEnv("TWILIO_AUTH_TOKEN", ""),
+		SMSFallback:      getEnv("SMS_FALLBACK", ""),
+		SMSGateURL:       getEnv("SMSGATE_URL", ""),
+		SMSGateUser:      getEnv("SMSGATE_USER", ""),
+		SMSGatePassword:  getEnv("SMSGATE_PASSWORD", ""),
 		TermiiAPIKey:     getEnv("TERMII_API_KEY", ""),
 		TermiiChannel:    getEnv("TERMII_CHANNEL", "dnd"),
 		TermiiBaseURL:    getEnv("TERMII_BASE_URL", ""),

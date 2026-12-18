@@ -50,8 +50,11 @@ Auth is `Authorization: Bearer <token>`. A trip ID that belongs to another phone
 `SMS_PROVIDER` picks how texts go out:
 
 - `log` (default): printed to the server log, nothing sent. Use for development and the Tecno battery test.
-- `twilio`: the existing Twilio account. Set `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` and `SMS_FROM`.
+- `smsgate` (easiest for the January test): a spare Android phone with a Nigerian SIM runs the open-source [SMS Gateway for Android](https://sms-gate.app/) app, and texts go out from that SIM like normal texts. No sender ID registration or company documents. Set `SMSGATE_USER` and `SMSGATE_PASSWORD` from the app's Cloud server screen; `SMSGATE_URL` defaults to the public relay. Keep that phone charged, on Wi-Fi or data, and with SMS credit. In cloud mode the texts pass through the app's relay.
+- `twilio`: the existing Twilio account. Set `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` and `SMS_FROM`. Nigeria needs a pre-registered alphanumeric sender ID for reliable delivery (Twilio says about 3 weeks), and numeric international senders fail on MTN, Airtel and 9mobile.
 - `termii`: Termii, once there is an account and an approved sender ID. Set `TERMII_API_KEY` and `SMS_FROM`. `TERMII_BASE_URL` is the API address in the Termii dashboard. `TERMII_CHANNEL=dnd` reaches numbers on the Do-Not-Disturb list.
+
+`SMS_FALLBACK` names a second provider to try when the first fails, for example `SMS_PROVIDER=smsgate` with `SMS_FALLBACK=twilio`.
 
 Each text is tried three times. Sending never holds up the app or the watchdog.
 

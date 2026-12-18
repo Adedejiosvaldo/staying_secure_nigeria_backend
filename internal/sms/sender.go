@@ -1,11 +1,13 @@
 // Package sms sends text messages through a pluggable provider.
 //
-// Version 1 ships with two providers that need no sign-up beyond what the
-// project already has:
-//   - "log":    prints messages to the server log (development and dry runs)
-//   - "twilio": the Twilio account the project already uses
+// Providers, easiest first:
+//   - "log":     prints messages to the server log (development and dry runs)
+//   - "smsgate": a spare Android phone with a Nigerian SIM (no sender ID needed)
+//   - "twilio":  the existing Twilio account; Nigeria needs a registered
+//     alphanumeric sender ID (about 3 weeks) for reliable delivery
+//   - "termii":  Nigerian provider, planned last; needs an approved sender ID
 //
-// A Nigerian provider (Termii) is planned last; see termii.go.
+// SMS_FALLBACK names a second provider tried when the first fails.
 package sms
 
 import (
@@ -24,7 +26,12 @@ type Sender interface {
 
 // Config selects and configures a provider.
 type Config struct {
-	Provider string // log | twilio | termii
+	Provider string // log | smsgate | twilio | termii
+	Fallback string // optional second provider
+
+	SMSGateURL      string
+	SMSGateUser     string
+	SMSGatePassword string
 
 	TwilioAccountSID string
 	TwilioAuthToken  string
@@ -36,11 +43,33 @@ type Config struct {
 	TermiiBaseURL  string
 }
 
-// New returns the provider named in cfg.Provider. An empty provider means "log".
+// New returns the provider named in cfg.Provider (an empty provider means
+// "log"), wrapped with cfg.Fallback when one is set.
 func New(cfg Config) (Sender, error) {
-	switch strings.ToLower(strings.TrimSpace(cfg.Provider)) {
+	first, err := one(cfg, cfg.Provider)
+	if err != nil {
+		return nil, err
+	}
+	fb := strings.ToLower(strings.TrimSpace(cfg.Fallback))
+	if fb == "" || fb == strings.ToLower(strings.TrimSpace(cfg.Provider)) {
+		return first, nil
+	}
+	second, err := one(cfg, fb)
+	if err != nil {
+		return nil, fmt.Errorf("SMS_FALLBACK: %w", err)
+	}
+	return Fallback{first, second}, nil
+}
+
+func one(cfg Config, provider string) (Sender, error) {
+	switch strings.ToLower(strings.TrimSpace(provider)) {
 	case "", "log":
 		return &LogSender{}, nil
+	case "smsgate":
+		if cfg.SMSGateUser == "" || cfg.SMSGatePassword == "" {
+			return nil, fmt.Errorf("sms: smsgate needs SMSGATE_USER and SMSGATE_PASSWORD from the gateway app")
+		}
+		return NewSMSGate(cfg.SMSGateURL, cfg.SMSGateUser, cfg.SMSGatePassword), nil
 	case "twilio":
 		if cfg.TwilioAccountSID == "" || cfg.TwilioAuthToken == "" || cfg.TwilioFrom == "" {
 			return nil, fmt.Errorf("sms: twilio needs TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN and SMS_FROM")
@@ -52,7 +81,7 @@ func New(cfg Config) (Sender, error) {
 		}
 		return NewTermii(cfg.TermiiAPIKey, cfg.TermiiSenderID, cfg.TermiiChannel, cfg.TermiiBaseURL), nil
 	default:
-		return nil, fmt.Errorf("sms: unknown provider %q (use log, twilio or termii)", cfg.Provider)
+		return nil, fmt.Errorf("sms: unknown provider %q (use log, smsgate, twilio or termii)", provider)
 	}
 }
 
